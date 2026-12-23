@@ -1,0 +1,135 @@
+/* ============================================================================
+   KRIKBUZZ LIVE — COLOR THEME TOKENS (Light & Dark Mode)
+   ----------------------------------------------------------------------------
+   Want custom brand colors? Edit ONLY the hex values in this file!
+   Every single component references these semantic CSS variables.
+   ============================================================================ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Surfaces & Neutrals — "Day Test Match" */
+  --bg: #f4f7f5;
+  --bg-subtle: #eaf0ec;
+  --surface: #ffffff;
+  --surface-elevated: #f9fbfa;
+  --border: #dce5df;
+  --border-strong: #c2d1c8;
+
+  /* Typography */
+  --text: #0c1d16;
+  --text-secondary: #3b5248;
+  --text-muted: #5d7268;
+  --text-on-primary: #ffffff;
+
+  /* Brand Accents — Pitch Emerald & Broadcast Gold */
+  --primary: #0b7a4b;
+  --primary-hover: #08633d;
+  --primary-soft: rgba(11, 122, 75, 0.11);
+  --primary-ring: rgba(11, 122, 75, 0.35);
+
+  --accent: #d97706;
+  --accent-soft: rgba(217, 119, 6, 0.12);
+
+  /* Cricket Event Semantics */
+  --ball-dot-bg: #e8eeea;
+  --ball-dot-text: #455950;
+  --ball-run-bg: #d1fae5;
+  --ball-run-text: #065f46;
+  --ball-four-bg: #e0f2fe;
+  --ball-four-text: #0369a1;
+  --ball-six-bg: #ede9fe;
+  --ball-six-text: #6d28d9;
+  --ball-wicket-bg: #fee2e2;
+  --ball-wicket-text: #b91c1c;
+  --ball-extra-bg: #fef3c7;
+  --ball-extra-text: #92400e;
+
+  /* Status */
+  --live: #dc2626;
+  --live-soft: rgba(220, 38, 38, 0.11);
+  --success: #059669;
+  --success-soft: rgba(5, 150, 105, 0.12);
+  --warning: #d97706;
+  --warning-soft: rgba(217, 119, 6, 0.12);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.10);
+
+  /* Hero Gradient (Scoreboard banner) */
+  --hero-gradient: linear-gradient(135deg, #07291c 0%, #0b5a39 58%, #0f7a4e 100%);
+  --hero-text: #f3fbf7;
+  --hero-muted: rgba(243, 251, 247, 0.78);
+  --hero-chip-bg: rgba(255, 255, 255, 0.14);
+  --hero-chip-border: rgba(255, 255, 255, 0.22);
+
+  /* Shadows & Depth */
+  --shadow-sm: 0 1px 3px rgba(12, 29, 22, 0.06);
+  --shadow-md: 0 8px 24px rgba(12, 29, 22, 0.08);
+  --shadow-lg: 0 18px 42px rgba(12, 29, 22, 0.12);
+  --glow-primary: 0 0 0 0 transparent;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Surfaces & Neutrals — "Floodlight T20 Night" */
+  --bg: #070d0b;
+  --bg-subtle: #0b1411;
+  --surface: #0f1a15;
+  --surface-elevated: #15241e;
+  --border: #1e3129;
+  --border-strong: #2b453a;
+
+  /* Typography */
+  --text: #eff7f3;
+  --text-secondary: #bfd1c9;
+  --text-muted: #849d92;
+  --text-on-primary: #04130c;
+
+  /* Brand Accents — Floodlight Emerald & Gold */
+  --primary: #10b981;
+  --primary-hover: #34d399;
+  --primary-soft: rgba(16, 185, 129, 0.15);
+  --primary-ring: rgba(16, 185, 129, 0.45);
+
+  --accent: #f59e0b;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+
+  /* Cricket Event Semantics */
+  --ball-dot-bg: #1d2c26;
+  --ball-dot-text: #a5b9b0;
+  --ball-run-bg: rgba(16, 185, 129, 0.18);
+  --ball-run-text: #6ee7b7;
+  --ball-four-bg: rgba(56, 189, 248, 0.18);
+  --ball-four-text: #7dd3fc;
+  --ball-six-bg: rgba(167, 139, 250, 0.22);
+  --ball-six-text: #ddd6fe;
+  --ball-wicket-bg: rgba(239, 68, 68, 0.22);
+  --ball-wicket-text: #fca5a5;
+  --ball-extra-bg: rgba(245, 158, 11, 0.2);
+  --ball-extra-text: #fcd34d;
+
+  /* Status */
+  --live: #ef4444;
+  --live-soft: rgba(239, 68, 68, 0.18);
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.16);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.15);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.15);
+
+  /* Hero Gradient (Scoreboard banner) */
+  --hero-gradient: linear-gradient(135deg, #071913 0%, #0d3023 55%, #0e4a34 100%);
+  --hero-text: #f3fbf7;
+  --hero-muted: rgba(226, 244, 235, 0.78);
+  --hero-chip-bg: rgba(16, 185, 129, 0.16);
+  --hero-chip-border: rgba(110, 231, 183, 0.24);
+
+  /* Shadows & Depth */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 22px 48px rgba(0, 0, 0, 0.56);
+  --glow-primary: 0 0 24px rgba(16, 185, 129, 0.18);
+}
