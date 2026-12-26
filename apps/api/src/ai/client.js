@@ -19,17 +19,19 @@ export async function llmCall(prompt, { maxTokens = 160, temperature = 0.3, retr
       if (config.aiProvider === 'gemini') {
         text = await callGemini(prompt, maxTokens, temperature, controller.signal);
       } else if (config.aiProvider === 'groq') {
-        const model =
-          config.aiModel && !/^(gemini|gpt|o\d)/i.test(config.aiModel)
-            ? config.aiModel
-            : 'llama-3.1-8b-instant';
+        const invalidForGroq =
+          !config.aiModel ||
+          /^(gemini|gpt-|o\d)/i.test(config.aiModel) ||
+          /llama-3\.1-8b-instant|llama-3\.3-70b-versatile/i.test(config.aiModel);
+        const model = invalidForGroq ? 'openai/gpt-oss-20b' : config.aiModel;
         text = await callOpenAiCompatible(
           'https://api.groq.com/openai/v1/chat/completions',
           model,
           prompt,
           maxTokens,
           temperature,
-          controller.signal
+          controller.signal,
+          { isGroq: true }
         );
       } else if (config.aiProvider === 'openai') {
         const model =
@@ -85,7 +87,29 @@ async function callGemini(prompt, maxTokens, temperature, signal) {
   return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
 }
 
-async function callOpenAiCompatible(url, model, prompt, maxTokens, temperature, signal) {
+async function callOpenAiCompatible(
+  url,
+  model,
+  prompt,
+  maxTokens,
+  temperature,
+  signal,
+  { isGroq = false } = {}
+) {
+  const isReasoningModel = /gpt-oss/i.test(model);
+  const body = {
+    model,
+    messages: [{ role: 'user', content: prompt }],
+    temperature
+  };
+
+  if (isGroq && isReasoningModel) {
+    body.reasoning_effort = 'low';
+    body.max_completion_tokens = Math.max(maxTokens, 256);
+  } else {
+    body.max_tokens = maxTokens;
+  }
+
   const res = await fetch(url, {
     method: 'POST',
     signal,
@@ -93,12 +117,7 @@ async function callOpenAiCompatible(url, model, prompt, maxTokens, temperature, 
       'Content-Type': 'application/json',
       Authorization: `Bearer ${config.aiApiKey}`
     },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'user', content: prompt }],
-      temperature,
-      max_tokens: maxTokens
-    })
+    body: JSON.stringify(body)
   });
 
   if (!res.ok) {
