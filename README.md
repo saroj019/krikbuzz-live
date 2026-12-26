@@ -26,6 +26,34 @@ Works directly with **MongoDB Compass** (local or Atlas), with an optional zero-
 
 ---
 
+---
+
+## System Design
+
+> Full system design, sequence diagrams, database indexes, failure-mode matrix, and capacity estimation are in [ARCHITECTURE.md](./ARCHITECTURE.md).
+
+```mermaid
+flowchart LR
+  UI["Next.js Web Client\n(Vercel + PWA sw.js)"] -- "GET /balls?tail=1 & REST" --> REST["Express API\n(Render)"]
+  UI -- "WSS /ws?matchId=&since=" --> Hub["WebSocket Hub\n(Replay Buffer + Heartbeat)"]
+  Sim["Simulator / Manual Scorer\n(Redis Leader Lock)"] -- "Atomic $inc last_seq" --> DB[("MongoDB Atlas\n(Mongoose)")]
+  Sim --> Bus["Pub/Sub Bus\n(Redis / EventEmitter)"]
+  REST --> DB
+  REST --> Bus
+  Bus --> Hub
+  AI["Async AI Worker\n(Groq / Gemini / OpenAI)"] --> Bus
+  AI --> DB
+```
+
+**Core design decisions:**
+- **Sub-second fan-out:** Balls are persisted with an atomic `$inc` on `matches.last_seq` (unique `{ match_id, seq }`) and broadcast **immediately** — AI commentary, prediction scoring, innings summaries, and wicket push notifications run asynchronously in `setImmediate`.
+- **Zero-gap reconnects:** `ws/hub.js` buffers live deliveries during batched DB replay (`seq > since`), flushes with deduplication before emitting `ready`, and `useLiveFeed.ts` auto-fills any detected gap via HTTP while bootstrapping from `?tail=1&limit=120`.
+- **Zero-hallucination AI:** For "Ask the Match", the LLM only selects an allowed intent; all stats are computed strictly in code from MongoDB deliveries, and unsupported/injection queries are refused.
+- **Server-enforced correctness:** `bcrypt` + JWT RBAC (`fan` / `admin`), unique compound prediction index (`409`), sliding-window chat limiter (`429`, Redis-ready), and abuse moderation (`422`).
+- **Graceful degradation:** Every external dependency (LLM, Redis, Web Push) has a clean automatic fallback so the live scoreboard never stalls or crashes.
+
+---
+
 ## Folder Structure
 
 ```text
