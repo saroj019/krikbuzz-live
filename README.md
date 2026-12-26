@@ -217,10 +217,9 @@ API_URL=https://your-api-url ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=yourpa
 
 ## Test Logins
 
-*(Never commit real personal passwords in a public repository. Share dedicated demo credentials privately on the submission portal, and rotate them after evaluation.)*
-
-- **Fan:** sign up any throwaway account on `/login` *(or use the fan credentials shared privately in the submission form)*
-- **Admin:** dedicated demo admin credentials shared privately in the submission form
+- **Fan (demo only, no admin powers):** `demofan@krikbuzz.live` / `KrikbuzzDemoFan#2026`
+- Or sign up with any throwaway account on `/login`.
+- **Admin:** dedicated demo admin credentials shared privately on the submission portal *(never committed to a public repo)*.
 
 ---
 
