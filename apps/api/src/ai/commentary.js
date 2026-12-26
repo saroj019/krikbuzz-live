@@ -38,8 +38,8 @@ export function fallbackLine(ball) {
   return `${batter} collects ${runs} runs off ${bowler}. Good running between the wickets.`;
 }
 
-function cacheKeyFor(ball) {
-  return `${ball.event_label}:${ball.extra_type || 'none'}:${ball.wicket_type || 'none'}:${ball.batter}:${ball.bowler}`;
+export function cacheKeyFor(ball) {
+  return `${ball.event_label}:${ball.runs}:${ball.extra_type || 'none'}:${ball.wicket_type || 'none'}:${ball.batter}:${ball.bowler}`;
 }
 
 async function persistCommentary(matchId, seq, commentary) {
@@ -65,9 +65,8 @@ export function queueCommentary(matchId, ball) {
       if (!line) {
         const prompt = [
           'Write ONE punchy cricket commentary sentence (max 20 words) strictly from this ball data.',
-          'Do NOT invent any match totals, scores, speeds, or stadium facts.',
+          'Do NOT mention any over number, ball number, match totals, scores, speeds, or stadium facts.',
           `Ball: ${JSON.stringify({
-            over: `${ball.over}.${ball.ball}`,
             batter: ball.batter,
             bowler: ball.bowler,
             runs: ball.runs,

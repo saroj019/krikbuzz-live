@@ -242,7 +242,7 @@ test('WebSocket /ws?matchId=demo&since=<seq> replays missed balls in order witho
   }
 });
 
-test('POST /api/matches/demo/predictions enforces bucket (400), save (201), duplicate (409)', async () => {
+test('POST /api/matches/demo/predictions enforces bucket (400), next-over only (409), save (201), duplicate (409)', async () => {
   const bad = await fetch(`${API_URL}/api/matches/demo/predictions`, {
     method: 'POST',
     headers: {
@@ -253,15 +253,43 @@ test('POST /api/matches/demo/predictions enforces bucket (400), save (201), dupl
   });
   assert.equal(bad.status, 400);
 
-  const ok = await fetch(`${API_URL}/api/matches/demo/predictions`, {
+  // Far-future over must be rejected (409)
+  const farFuture = await fetch(`${API_URL}/api/matches/demo/predictions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${fanToken}`
     },
-    body: JSON.stringify({ innings: 999, over: 1, bucket: '6-10' })
+    body: JSON.stringify({ innings: 9, over: 99, bucket: '6-10' })
   });
-  assert.equal(ok.status, 201);
+  assert.equal(farFuture.status, 409);
+
+  // Fetch exact next predictable over and predict it (handle rare race if ball bowled mid-test)
+  let accepted = false;
+  let lastTarget = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const meRes = await fetch(`${API_URL}/api/matches/demo/predictions/me`, {
+      headers: { Authorization: `Bearer ${fanToken}` }
+    });
+    assert.equal(meRes.status, 200);
+    const { nextTarget } = await meRes.json();
+    lastTarget = nextTarget;
+
+    const ok = await fetch(`${API_URL}/api/matches/demo/predictions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${fanToken}`
+      },
+      body: JSON.stringify({ innings: nextTarget.innings, over: nextTarget.over, bucket: '6-10' })
+    });
+    if (ok.status === 201) {
+      accepted = true;
+      break;
+    }
+    assert.equal(ok.status, 409);
+  }
+  assert.equal(accepted, true, 'expected next open over prediction to succeed with 201');
 
   const dup = await fetch(`${API_URL}/api/matches/demo/predictions`, {
     method: 'POST',
@@ -269,7 +297,7 @@ test('POST /api/matches/demo/predictions enforces bucket (400), save (201), dupl
       'Content-Type': 'application/json',
       Authorization: `Bearer ${fanToken}`
     },
-    body: JSON.stringify({ innings: 999, over: 1, bucket: '0-5' })
+    body: JSON.stringify({ innings: lastTarget.innings, over: lastTarget.over, bucket: '0-5' })
   });
   assert.equal(dup.status, 409);
 
@@ -330,6 +358,20 @@ test('POST /api/matches/demo/ask returns grounded answer and refuses unknown fac
   assert.equal(refusal.status, 200);
   const refusalBody = await refusal.json();
   assert.equal(refusalBody.grounded, false);
+
+  for (const trickyQ of ['Rohit Sharma ke kitne runs?', 'stadium mein kitne log?']) {
+    const r = await fetch(`${API_URL}/api/matches/demo/ask`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${fanToken}`
+      },
+      body: JSON.stringify({ question: trickyQ })
+    });
+    assert.equal(r.status, 200);
+    const body = await r.json();
+    assert.equal(body.grounded, false, `expected refusal for: ${trickyQ}`);
+  }
 });
 
 test('Teams & Players endpoints + self-registration + RBAC', async () => {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getMatchById, hasOverStarted } from '../matches/repo.js';
 import { insertPrediction } from './repo.js';
-import { isOverLocked, isValidBucket } from './rules.js';
+import { getNextPredictableOver, isOverLocked, isValidBucket } from './rules.js';
 
 const predictionSchema = z.object({
   innings: z.coerce.number().int().min(1),
@@ -38,6 +38,15 @@ export async function submitPrediction({ userId, matchId, payload }) {
   const started = await hasOverStarted(matchId, innings, over);
   if (isOverLocked({ innings, over, match, overHasStarted: started })) {
     const err = new Error(`Over ${over} (innings ${innings}) is already locked.`);
+    err.status = 409;
+    throw err;
+  }
+
+  const next = getNextPredictableOver(match);
+  if (innings !== next.innings || over !== next.over) {
+    const err = new Error(
+      `Only the next over (innings ${next.innings}, over ${next.over}) is open for prediction.`
+    );
     err.status = 409;
     throw err;
   }

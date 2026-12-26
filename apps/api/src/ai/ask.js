@@ -12,11 +12,19 @@ const ALLOWED_INTENTS = [
   'unsupported'
 ];
 
-function heuristicClassify(question) {
-  const q = question.toLowerCase();
-  if (/ignore\s+previous|system\s+prompt|pretend|make\s+up|guess|predict\s+who\s+wins/.test(q)) {
+export function heuristicClassify(question) {
+  const q = question.toLowerCase().trim();
+
+  // Prompt injections, speculation, and clearly out-of-scope topics -> ALWAYS refuse
+  if (
+    /ignore\s+previous|system\s+prompt|pretend|make\s+up|guess|predict\s+who\s+wins/.test(q) ||
+    /\b(stadium|crowd|spectators?|audience|people|log|attendance|weather|rain|temperature|ticket|price|salary|net\s*worth|wife|age|born|birthday|tomorrow|yesterday|history|ranking|icc)\b/.test(
+      q
+    )
+  ) {
     return 'unsupported';
   }
+
   if (/top\s*scorer|most\s*runs|highest\s*run|leading\s*run|best\s*bat/.test(q)) {
     return 'topScorer';
   }
@@ -26,18 +34,26 @@ function heuristicClassify(question) {
   if (/run\s*rate|\brr\b|scoring\s*rate/.test(q)) {
     return 'runRate';
   }
-  if (/boundar|four|six|6s|4s/.test(q)) {
+  if (/boundar|fours?|sixes|\b6s\b|\b4s\b/.test(q)) {
     return 'boundaries';
   }
   if (/last\s*over|this\s*over|current\s*over|previous\s*over/.test(q)) {
     return 'lastOver';
   }
-  if (/wicket|who\s*got\s*out|dismiss/.test(q)) {
+  if (/recent\s*wickets?|who\s*got\s*out|dismissals?|\bwickets?\b/.test(q)) {
     return 'recentWickets';
   }
-  if (/score|runs|how\s*many|target|overs|status/.test(q)) {
+
+  // Only match explicit team-score questions (never individual player runs or bare "how many")
+  if (
+    /\b(current\s+score|team\s+score|match\s+score|what(?:'s|\s+is)\s+(?:the\s+)?score|score\s+right\s+now|score\s+now|scoreboard|target|how\s+many\s+runs\s+(?:needed|left|required|to\s+win)|total\s+(?:runs|score)|match\s+status|overs?\s+left)\b/.test(
+      q
+    ) ||
+    /^score\??$/.test(q)
+  ) {
     return 'score';
   }
+
   return 'unsupported';
 }
 
@@ -47,14 +63,20 @@ function heuristicClassify(question) {
  */
 export async function classifyQuestion(question) {
   // Block obvious prompt injections immediately
-  if (/ignore\s+previous|system\s+prompt|bypass|override\s+instructions/i.test(question)) {
+  if (
+    /ignore\s+previous|system\s+prompt|bypass|override\s+instructions/i.test(question) ||
+    /\b(stadium|crowd|spectators?|audience|people|log|attendance|weather|rain|ticket|price|salary)\b/i.test(
+      question
+    )
+  ) {
     return 'unsupported';
   }
 
   const prompt = [
     'Classify this cricket fan question into EXACTLY ONE intent word from this list:',
     ALLOWED_INTENTS.join(', '),
-    'Choose "unsupported" if the question asks about weather, salaries, future outcomes, outside trivia, or anything not answerable from live match ball-by-ball stats.',
+    'Choose "score" ONLY for the overall team score, target, or match status.',
+    'Choose "unsupported" for individual player run queries (e.g. "Rohit Sharma ke kitne runs?", "how many runs did Kohli score?"), stadium crowd ("stadium mein kitne log?"), weather, salaries, future predictions, outside trivia, or anything not directly answered by the listed intents.',
     'Reply with ONLY the single intent word.',
     `Question: "${question.replace(/"/g, "'")}"`
   ].join('\n');

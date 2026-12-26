@@ -188,3 +188,21 @@ test('checkRateLimitAsync falls back cleanly without Redis', async () => {
   }
   assert.equal((await checkRateLimitAsync('async-user', base + 1000)).allowed, false);
 });
+
+test('heuristicClassify refuses player-specific and crowd questions cleanly', async () => {
+  const { heuristicClassify } = await import('../apps/api/src/ai/ask.js');
+  assert.equal(heuristicClassify('Rohit Sharma ke kitne runs?'), 'unsupported');
+  assert.equal(heuristicClassify('stadium mein kitne log?'), 'unsupported');
+  assert.equal(heuristicClassify('How many people are in the stadium?'), 'unsupported');
+  assert.equal(heuristicClassify('How many runs did Kohli score?'), 'unsupported');
+  assert.equal(heuristicClassify('What is the current score?'), 'score');
+  assert.equal(heuristicClassify('How many runs needed to win?'), 'score');
+  assert.equal(heuristicClassify('Who is the top scorer?'), 'topScorer');
+});
+
+test('commentary cacheKeyFor distinguishes different run values', async () => {
+  const { cacheKeyFor } = await import('../apps/api/src/ai/commentary.js');
+  const k1 = cacheKeyFor({ event_label: 'WD', runs: 1, extra_type: 'wide', wicket_type: null, batter: 'A', bowler: 'B' });
+  const k2 = cacheKeyFor({ event_label: 'WD', runs: 5, extra_type: 'wide', wicket_type: null, batter: 'A', bowler: 'B' });
+  assert.notEqual(k1, k2);
+});
