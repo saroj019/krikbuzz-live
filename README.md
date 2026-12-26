@@ -219,7 +219,7 @@ API_URL=https://your-api-url ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=yourpa
 
 - **Fan (demo only, no admin powers):** `demofan@krikbuzz.live` / `KrikbuzzDemoFan#2026`
 - Or sign up with any throwaway account on `/login`.
-- **Admin:** dedicated demo admin credentials shared privately on the submission portal *(never committed to a public repo)*.
+- **Admin:** not published for security; available to evaluators on request at <1911saroj@gmail.com>
 
 ---
 
