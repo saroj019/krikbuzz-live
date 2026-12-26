@@ -10,7 +10,7 @@ Works directly with **MongoDB Compass** (local or Atlas), with an optional zero-
 
 - **M1 Auth & Roles:** Sign up, log in, `bcrypt` password hashing, signed JWT Bearer auth, and server-side `fan` / `admin` enforcement.
 - **M2 Live Feed & Scoreboard:** Always-live `demo` match simulator (~1 ball every 2.5s forever), atomic `$inc` sequence numbers, exact runs/wickets/legal-overs/run-rate math, and `?tail=1` latest-ball bootstrapping so long-running matches always display current deliveries.
-- **M3 Realtime & Replay:** Native WebSocket hub (`/ws?matchId=<id>&since=<seq>`) with batched replay-then-live buffering, `seq` deduplication, automatic gap backfilling, `resync` fallback, heartbeat ping/pong, and exponential reconnect backoff.
+- **M3 Realtime & Replay:** Native WebSocket hub (`/ws?matchId=<id>&since=<seq>`) with batched replay-then-live buffering, `bufferedAmount` backpressure pauses (no ball cap), `seq` deduplication, automatic gap backfilling, heartbeat ping/pong, and exponential reconnect backoff.
 - **M4 Predictions & Leaderboard:** Predict next-over run buckets (`0-5`, `6-10`, `11+`), locked on the first delivery (including wide/no-ball), unique DB compound index stopping duplicates (`409`), idempotent scoring (`10` exact / `3` neighbour / `0` miss), and live WebSocket leaderboard updates.
 - **M5 Moderated Fan Chat:** Realtime chat per match, sliding-window rate limit (`5 messages / 10s` → `429`), fast blocklist + optional LLM moderation (`422` on abuse).
 - **M6 & G2 AI:** Non-blocking async ball-by-ball commentary queue (cached + template fallback), grounded **Ask the Match** Q&A (LLM picks intent only; every number is computed from stored DB balls; refuses unknown/prompt-injection queries), and 3-highlight innings summaries.
@@ -67,7 +67,7 @@ krikbuzz-live/
 │   │   ├── teams/        # team CRUD & roster assignment (admin-only writes)
 │   │   ├── players/      # public directory, user self-registration (/register, /me), admin management
 │   │   ├── sim/          # generateBall & applyOutcomeToState engine, atomic $inc saveBall, simulator loop
-│   │   ├── ws/           # WebSocket hub (batched replay + buffer + resync + heartbeat) & bus
+│   │   ├── ws/           # WebSocket hub (batched replay + buffer + backpressure + heartbeat) & bus
 │   │   ├── predictions/  # bucket/lock/scoring rules, repo, scorer, routes
 │   │   ├── chat/         # sliding-window rate limiter, repo, moderated service
 │   │   └── ai/           # LLM wrapper, moderation, commentary queue, Ask AI, innings summary
@@ -135,8 +135,8 @@ Edit the hex values under `:root, [data-theme='light']` and `[data-theme='dark']
 | `POST /api/auth/login` | Public | `{ email, password }` → `{ token, user }`, `401` invalid |
 | `GET /api/matches` | Public* | Match list including always-live `demo` |
 | `POST /api/matches` | Admin | Start a new match using saved teams/players or custom names |
-| `GET /api/matches/:id/balls?since=<seq>` | Public* | `{ balls: [...], lastSeq }` strictly after `seq`, ordered ascending (`?tail=1&limit=120` returns the latest N balls ascending) |
-| `WS /ws?matchId=<id>&since=<seq>` | Public* | Batched replay of missed balls in ascending `seq` order, then live `{ type: "ball", seq, ... }` (`resync` if >5000 balls behind) |
+| `GET /api/matches/:id/balls?since=<seq>` | Public* | `{ balls: [...], lastSeq }` **every** ball after `seq`, paginated in 500-ball chunks ascending (`?tail=1&limit=120` returns the latest N balls ascending) |
+| `WS /ws?matchId=<id>&since=<seq>` | Public* | Batched replay of **every** missed ball in ascending `seq` order (backpressure pause at `512 KB`), then live `{ type: "ball", seq, ... }` |
 | `POST /api/matches/:id/predictions` | Bearer | `{ innings, over, bucket }`; `400` bad bucket, `409` locked/duplicate |
 | `GET /api/matches/:id/leaderboard` | Public* | Ranked fan totals (`10` exact, `3` neighbour) |
 | `POST /api/matches/:id/chat` | Bearer | `{ text }`; `422` abusive content, `429` rate limit (5 / 10s) |
@@ -204,3 +204,44 @@ API_URL=https://your-api-url ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=yourpa
 2. **API + WebSocket:** Deploy `apps/api` to Render / Railway / Fly.io (must stay awake and support WebSockets). Set `DB_DRIVER=mongodb`, `MONGODB_URI`, `MONGODB_DB_NAME`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGIN`, `AI_PROVIDER`, and `AI_API_KEY`.
 3. **Web:** Deploy `apps/web` to Vercel (root dir `apps/web`) with `NEXT_PUBLIC_API_URL` (`https://...`) and `NEXT_PUBLIC_WS_URL` (`wss://...`).
 4. **Verify live link:** Run `npm run test:contract` against your deployed API URL with admin creds.
+
+---
+
+## Live Links
+
+- **Web App (Vercel):** https://krikbuzz-live-seven-nu.vercel.app/
+- **API & WebSocket (Render):** https://krikbuzz-live-tt9j.onrender.com/
+- **Health / Status:** `/api/health` · `/api/status`
+
+---
+
+## Test Logins
+
+*(Never commit real personal passwords in a public repository. Share dedicated demo credentials privately on the submission portal, and rotate them after evaluation.)*
+
+- **Fan:** sign up any throwaway account on `/login` *(or use the fan credentials shared privately in the submission form)*
+- **Admin:** dedicated demo admin credentials shared privately in the submission form
+
+---
+
+## Feature Status
+
+- **M1 Auth & roles:** Implemented and verified locally + live (`201/409/401/403` RBAC enforced server-side)
+- **M2 Live feed & scoreboard:** Implemented and verified live (`demo` running continuously on MongoDB Atlas; `/balls?since=0` verified returning all `14,494` balls `seq 1..14494` with `0` gaps)
+- **M3 Realtime & replay:** Implemented and verified live (`50/50` concurrent `wss://` clients received live ball within `53 ms` spread; replay verified strictly ordered with zero duplicates and no ball cap)
+- **M4 Predictions & leaderboard:** Implemented and verified live (`400` invalid bucket, `409` locked / non-next-over / duplicate, `201` next open over, live leaderboard)
+- **M5 Fan chat, rate limit, moderation:** Implemented and verified live (`422` abuse blocklist + optional LLM check, `429` sliding-window limit 5 / 10s)
+- **M6 AI commentary & Ask the Match:** Implemented and verified live with **Groq (`openai/gpt-oss-20b`)** (async commentary with cache + template fallback; intent-only grounded Ask AI refusing player-specific/crowd/injection questions)
+- **M7 Mobile UI, states & accessibility:** Implemented (responsive light/dark CSS variable theme, skeletons, empty/error states, skip link, `aria-live` wicket/boundary announcements, keyboard modal close) — final phone pass recommended before submission
+- **G1 Redis multi-instance scaling:** Code implemented (`ws/bus.js`, `sim/leader.js`, Redis sliding-window `chat/limit.js`) with graceful single-instance fallback when `REDIS_URL` is unset (`busMode: "local"` in production)
+- **G2 Innings summary:** Implemented (3 factual highlights saved in `summaries` and broadcast live)
+- **Bonus (PWA, Voice Ask, Wicket Alerts):** Offline scorecard service worker (`manifest.json` + `sw.js`), Web Speech API mic button in `AskBox`, and Web Push backend + in-tab wicket notifications *(VAPID keys optional)*
+- **Extras:** Player Hub (`/players`) for user self-registration, Admin Studio (`/admin`) for teams/rosters/new matches, and manual live ball scoring console
+
+---
+
+## AI Usage Log
+
+- **Antigravity:** Project scaffolding, MERN/Mongoose schema & API implementation, WebSocket replay hub, Next.js light/dark UI, G1 Redis & Bonus features, unit/contract tests, deployment troubleshooting, and live verification
+- **Claude:** Planning, dashboard review, code audit, and bug/edge-case suggestions (next-over prediction check, Ask AI refusal tightening, commentary cache key, and removing replay/balls caps)
+- **Groq (`openai/gpt-oss-20b`):** Runtime LLM used by the live backend for async ball-by-ball commentary, chat moderation checks, and Ask the Match intent classification

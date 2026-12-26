@@ -121,7 +121,7 @@ sequenceDiagram
 
 ### A. Live Feed, Replay & Gap Recovery (M2, M3)
 - `sim/repo.js` uses `findOneAndUpdate({ id }, { $inc: { last_seq: 1 }, $set: ... })` followed by `Ball.create(...)` guarded by `{ match_id, seq }` unique index — works on standalone MongoDB without needing replica-set transactions.
-- `ws/hub.js` replays in batches of `500` up to `5,000` balls; if a client is >5,000 balls behind, emits `{ type: "resync" }` so the client reloads the latest snapshot cleanly.
+- `ws/hub.js` replays **every** missed ball in batches of `500` with `bufferedAmount > 512 KB` backpressure pauses (`50 ms`), so slow clients catch up completely without exhausting server memory or dropping old balls.
 - Dead/silent mobile sockets are dropped by ping/pong heartbeats (`25s`); slow consumers exceeding `1 MB` `bufferedAmount` are disconnected (`1008`) to protect server memory.
 - Client `useLiveFeed.ts` bootstraps with `?tail=1&limit=120`, ignores duplicate `seq`, reconnects with exponential backoff (`1s → 15s`), and calls `?since=<prevSeq>` if it ever detects a live sequence gap.
 
