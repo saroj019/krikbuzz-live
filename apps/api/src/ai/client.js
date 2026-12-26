@@ -19,18 +19,26 @@ export async function llmCall(prompt, { maxTokens = 160, temperature = 0.3, retr
       if (config.aiProvider === 'gemini') {
         text = await callGemini(prompt, maxTokens, temperature, controller.signal);
       } else if (config.aiProvider === 'groq') {
+        const model =
+          config.aiModel && !/^(gemini|gpt|o\d)/i.test(config.aiModel)
+            ? config.aiModel
+            : 'llama-3.1-8b-instant';
         text = await callOpenAiCompatible(
           'https://api.groq.com/openai/v1/chat/completions',
-          config.aiModel || 'llama-3.1-8b-instant',
+          model,
           prompt,
           maxTokens,
           temperature,
           controller.signal
         );
       } else if (config.aiProvider === 'openai') {
+        const model =
+          config.aiModel && !/^(gemini|llama)/i.test(config.aiModel)
+            ? config.aiModel
+            : 'gpt-4o-mini';
         text = await callOpenAiCompatible(
           'https://api.openai.com/v1/chat/completions',
-          config.aiModel || 'gpt-4o-mini',
+          model,
           prompt,
           maxTokens,
           temperature,
@@ -94,7 +102,8 @@ async function callOpenAiCompatible(url, model, prompt, maxTokens, temperature, 
   });
 
   if (!res.ok) {
-    throw new Error(`LLM HTTP ${res.status}`);
+    const errBody = await res.text().catch(() => '');
+    throw new Error(`LLM HTTP ${res.status} (${model}): ${errBody.slice(0, 140)}`);
   }
   const data = await res.json();
   return data?.choices?.[0]?.message?.content || null;
