@@ -70,46 +70,38 @@ export function attachWsHub(server) {
     }
   }
 
-  const MAX_REPLAY_BALLS = 5000;
-
-  async function replayThenGoLive(client, sinceSeq, serverSeq) {
+  async function replayThenGoLive(client, sinceSeq) {
     try {
-      // If client is extremely far behind, ask it to reload the latest snapshot cleanly
-      if (serverSeq - sinceSeq > MAX_REPLAY_BALLS) {
-        safeSend(client, {
-          type: 'resync',
-          matchId: client.matchId,
-          serverSeq,
-          message: `Client is ${serverSeq - sinceSeq} balls behind; reload latest snapshot.`
-        });
-        client.lastSentSeq = serverSeq;
-      } else {
-        // Replay missed balls in batches so long reconnects stay memory-friendly & ordered
-        let cursor = sinceSeq;
-        let replayedTotal = 0;
-        while (replayedTotal < MAX_REPLAY_BALLS) {
-          if (client.ws.readyState !== WebSocket.OPEN) return;
-          const batchSize = Math.min(RULES.REPLAY_BATCH_LIMIT, MAX_REPLAY_BALLS - replayedTotal);
-          const missed = await getBallsSince(client.matchId, cursor, batchSize);
-          if (missed.length === 0) break;
-
-          for (const ball of missed) {
-            if (client.ws.readyState !== WebSocket.OPEN) return;
-            if (ball.seq <= client.lastSentSeq) continue;
-            safeSend(client, {
-              type: 'ball',
-              seq: ball.seq,
-              matchId: client.matchId,
-              replayed: true,
-              ball
-            });
-            client.lastSentSeq = ball.seq;
-            cursor = ball.seq;
-            replayedTotal += 1;
-          }
-
-          if (missed.length < batchSize) break;
+      // Replay EVERY missed ball in batches with backpressure pauses (never drops old balls)
+      const batchSize = RULES.REPLAY_BATCH_LIMIT;
+      let cursor = sinceSeq;
+      while (client.ws.readyState === WebSocket.OPEN) {
+        while (client.ws.readyState === WebSocket.OPEN && client.ws.bufferedAmount > 512 * 1024) {
+          await new Promise((r) => setTimeout(r, 50));
         }
+        if (client.ws.readyState !== WebSocket.OPEN) return;
+
+        const missed = await getBallsSince(client.matchId, cursor, batchSize);
+        if (missed.length === 0) break;
+
+        for (const ball of missed) {
+          if (client.ws.readyState !== WebSocket.OPEN) return;
+          while (client.ws.readyState === WebSocket.OPEN && client.ws.bufferedAmount > 512 * 1024) {
+            await new Promise((r) => setTimeout(r, 50));
+          }
+          if (ball.seq <= client.lastSentSeq) continue;
+          safeSend(client, {
+            type: 'ball',
+            seq: ball.seq,
+            matchId: client.matchId,
+            replayed: true,
+            ball
+          });
+          client.lastSentSeq = ball.seq;
+          cursor = ball.seq;
+        }
+
+        if (missed.length < batchSize) break;
       }
 
       // Flush buffered live events that arrived during replay (deduplicated by seq)
@@ -176,7 +168,7 @@ export function attachWsHub(server) {
       serverSeq: match.last_seq
     });
 
-    await replayThenGoLive(client, sinceSeq, match.last_seq);
+    await replayThenGoLive(client, sinceSeq);
   }
 
   wss.on('connection', (ws, req) => {

@@ -58,7 +58,16 @@ matchesRouter.get('/:id/balls', async (req, res, next) => {
     if (Number.isNaN(since) || since < 0) {
       return res.status(400).json({ error: 'Query param "since" must be a non-negative integer.' });
     }
-    const balls = await getBallsSince(req.params.id, since, limit);
+    let balls = await getBallsSince(req.params.id, since, limit);
+    if (req.query.limit === undefined) {
+      let page = balls;
+      while (page.length === 500) {
+        page = await getBallsSince(req.params.id, page.at(-1).seq, 500);
+        if (page.length > 0) {
+          balls = balls.concat(page);
+        }
+      }
+    }
     return res.json({ balls, lastSeq: match.last_seq });
   } catch (err) {
     return next(err);
